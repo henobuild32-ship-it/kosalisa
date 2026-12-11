@@ -35,8 +35,10 @@ Copier `.env.example` vers `.env` puis renseigner :
 | `DIRECT_URL` | Connexion PostgreSQL directe Supabase pour Prisma Migrate |
 | `SUPABASE_URL` | URL du projet Supabase, utilisée par le stockage des images |
 | `SUPABASE_STORAGE_BUCKET` | Bucket public des images d'annonces |
-| `SUPABASE_SECRET_KEY` | Clé API secrète Supabase côté serveur, recommandée pour téléverser les images |
-| `SUPABASE_SERVICE_ROLE_KEY` | Ancienne clé JWT compatible, utilisée seulement si `SUPABASE_SECRET_KEY` n'est pas défini |
+| `SUPABASE_S3_ENDPOINT` | Endpoint S3 du projet Supabase Storage |
+| `SUPABASE_S3_REGION` | Région indiquée dans la configuration S3 du projet |
+| `SUPABASE_S3_ACCESS_KEY_ID` | Identifiant S3 Supabase, côté serveur uniquement |
+| `SUPABASE_S3_SECRET_ACCESS_KEY` | Clé secrète S3 Supabase, côté serveur uniquement |
 | `SESSION_SECRET` | Secret HMAC-SHA256 des jetons de session (48 octets hex) |
 | `AUTH_SECRET` | Secret HMAC des défis et jetons OTP |
 | `MESSAGE_ENC_KEY` | Clé AES-256-GCM du chiffrement des messages au repos (32 octets hex) |
@@ -53,7 +55,7 @@ Copier `.env.example` vers `.env` puis renseigner :
 
 Les OTP de compte et d'administration sont envoyés par Gmail à l'adresse Gmail du compte. Le code comporte 4 chiffres, expire après 5 minutes, est à usage unique, et n'est jamais renvoyé au navigateur ni écrit dans les journaux. L'envoi est limité par adresse et par adresse IP. Pour Gmail, utilisez un **mot de passe d'application** avec la validation en deux étapes activée; un mot de passe de connexion classique ne fonctionne généralement pas avec SMTP.
 
-Pour Vercel, définir toutes les variables de ce tableau dans **Settings → Environment Variables**, en particulier les secrets DB/Supabase, `SESSION_SECRET`, `AUTH_SECRET`, `MESSAGE_ENC_KEY`, l'accès Gmail, les valeurs admin, les clés VAPID et le domaine de passkey. Utiliser une vraie clé API `sb_secret_...` depuis **Supabase → Settings → API Keys** (ou une ancienne clé JWT `service_role` commençant par `eyJ`); ne pas utiliser le mot de passe PostgreSQL, la clé de signature JWT ou une clé publique. Ne jamais préfixer un secret avec `NEXT_PUBLIC_`. Garder `SUPABASE_SECRET_KEY` côté serveur; elle contourne les règles RLS et reste confidentielle. Remplacer `WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGIN` de localhost par le domaine HTTPS Vercel. Les changements de variables demandent un nouveau déploiement. Lancer `npm run db:deploy` avant de servir une version qui dépend d'une migration.
+Pour Vercel, définir toutes les variables de ce tableau dans **Settings → Environment Variables**, en particulier les secrets DB/Supabase, `SESSION_SECRET`, `AUTH_SECRET`, `MESSAGE_ENC_KEY`, l'accès Gmail, les valeurs admin, les clés VAPID et le domaine de passkey. Dans Supabase, activer le protocole S3 dans **Storage → Configuration → S3**, puis créer une paire Access Key ID / Secret Access Key. Copier ces deux valeurs dans les variables S3. Elles autorisent l'accès complet au stockage et restent uniquement côté serveur; ne jamais les préfixer avec `NEXT_PUBLIC_`. Vérifier `SUPABASE_S3_REGION` et l'endpoint affichés par Supabase. Remplacer `WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGIN` de localhost par le domaine HTTPS Vercel. Les changements de variables demandent un nouveau déploiement. Lancer `npm run db:deploy` avant de servir une version qui dépend d'une migration.
 
 Pour remplacer le mot de passe admin sans changer le nom d'utilisateur (`kosalisa.cd`), lancer `npm run admin:hash` dans un terminal interactif. Saisir le nouveau mot de passe à l'aveugle, puis copier uniquement la ligne `ADMIN_PASSWORD_HASH=...` dans `.env` et dans Vercel. Ne jamais ajouter le mot de passe en clair au dépôt.
 
