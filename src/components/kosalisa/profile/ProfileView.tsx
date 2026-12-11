@@ -528,8 +528,8 @@ export default function ProfileView() {
         </DialogContent>
       </Dialog>
 
-      <EmailVerifyDialog key={user.email} open={emailOpen} onOpenChange={setEmailOpen} email={user.email} />
-      <SupportContactDialog key={user.email} open={supportOpen} onOpenChange={setSupportOpen} email={user.email} name={user.name || ""} />
+      <EmailVerifyDialog open={emailOpen} onOpenChange={setEmailOpen} email={user.email} />
+      <SupportContactDialog open={supportOpen} onOpenChange={setSupportOpen} email={user.email} name={user.name || ""} />
       <SecurityCodeDialog open={twoFactorOpen} onOpenChange={setTwoFactorOpen} email={user.email} enabled={twoFactorTarget} onSuccess={(nextUser) => { setUser(nextUser); toast.success(twoFactorTarget ? "Double authentification Gmail activée." : "Double authentification désactivée."); }} />
     </div>
   );
