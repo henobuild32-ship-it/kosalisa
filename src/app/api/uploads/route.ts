@@ -54,10 +54,13 @@ export async function POST(req: NextRequest) {
   const fileName = `${Date.now()}-${randomBytes(6).toString("hex")}.${ext}`;
 
   const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, "");
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   const bucket = process.env.SUPABASE_STORAGE_BUCKET || "kosalisa-uploads";
 
   if (supabaseUrl && serviceKey) {
+    if (!serviceKey.startsWith("sb_secret_") && !serviceKey.startsWith("eyJ")) {
+      return fail("La clé d'accès Supabase est invalide. Utilisez une clé Secret ou service_role.", 503);
+    }
     let uploaded: Response;
     try {
       uploaded = await fetch(
@@ -66,10 +69,10 @@ export async function POST(req: NextRequest) {
           method: "POST",
           headers: {
             apikey: serviceKey,
-            Authorization: `Bearer ${serviceKey}`,
+            ...(!serviceKey.startsWith("sb_secret_") ? { Authorization: `Bearer ${serviceKey}` } : {}),
             "Content-Type": mime,
             "x-upsert": "false",
-            "cache-control": "31536000",
+            "cache-control": "max-age=31536000",
           },
           body: Uint8Array.from(buffer),
           cache: "no-store",

@@ -35,7 +35,8 @@ Copier `.env.example` vers `.env` puis renseigner :
 | `DIRECT_URL` | Connexion PostgreSQL directe Supabase pour Prisma Migrate |
 | `SUPABASE_URL` | URL du projet Supabase, utilisée par le stockage des images |
 | `SUPABASE_STORAGE_BUCKET` | Bucket public des images d'annonces |
-| `SUPABASE_SERVICE_ROLE_KEY` | Clé secrète côté serveur requise pour téléverser les images |
+| `SUPABASE_SECRET_KEY` | Clé API secrète Supabase côté serveur, recommandée pour téléverser les images |
+| `SUPABASE_SERVICE_ROLE_KEY` | Ancienne clé JWT compatible, utilisée seulement si `SUPABASE_SECRET_KEY` n'est pas défini |
 | `SESSION_SECRET` | Secret HMAC-SHA256 des jetons de session (48 octets hex) |
 | `AUTH_SECRET` | Secret HMAC des défis et jetons OTP |
 | `MESSAGE_ENC_KEY` | Clé AES-256-GCM du chiffrement des messages au repos (32 octets hex) |
@@ -52,7 +53,9 @@ Copier `.env.example` vers `.env` puis renseigner :
 
 Les OTP de compte et d'administration sont envoyés par Gmail à l'adresse Gmail du compte. Le code comporte 4 chiffres, expire après 5 minutes, est à usage unique, et n'est jamais renvoyé au navigateur ni écrit dans les journaux. L'envoi est limité par adresse et par adresse IP. Pour Gmail, utilisez un **mot de passe d'application** avec la validation en deux étapes activée; un mot de passe de connexion classique ne fonctionne généralement pas avec SMTP.
 
-Pour Vercel, définir `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_STORAGE_BUCKET` et `SUPABASE_SERVICE_ROLE_KEY` dans les variables d'environnement du projet pour chaque environnement visé. Garder toutes les clés côté serveur; ne jamais leur donner le préfixe `NEXT_PUBLIC_`. La clé service-role contourne les politiques RLS et doit rester secrète. Lancer `npm run db:deploy` avant de servir une nouvelle version qui dépend d'une migration.
+Pour Vercel, définir toutes les variables de ce tableau dans **Settings → Environment Variables**, en particulier les secrets DB/Supabase, `SESSION_SECRET`, `AUTH_SECRET`, `MESSAGE_ENC_KEY`, l'accès Gmail, les valeurs admin, les clés VAPID et le domaine de passkey. Utiliser une vraie clé API `sb_secret_...` depuis **Supabase → Settings → API Keys** (ou une ancienne clé JWT `service_role` commençant par `eyJ`); ne pas utiliser le mot de passe PostgreSQL, la clé de signature JWT ou une clé publique. Ne jamais préfixer un secret avec `NEXT_PUBLIC_`. Garder `SUPABASE_SECRET_KEY` côté serveur; elle contourne les règles RLS et reste confidentielle. Remplacer `WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGIN` de localhost par le domaine HTTPS Vercel. Les changements de variables demandent un nouveau déploiement. Lancer `npm run db:deploy` avant de servir une version qui dépend d'une migration.
+
+Pour remplacer le mot de passe admin sans changer le nom d'utilisateur (`kosalisa.cd`), lancer `npm run admin:hash` dans un terminal interactif. Saisir le nouveau mot de passe à l'aveugle, puis copier uniquement la ligne `ADMIN_PASSWORD_HASH=...` dans `.env` et dans Vercel. Ne jamais ajouter le mot de passe en clair au dépôt.
 
 Les notifications push demandent un abonnement par appareil et une paire de clés VAPID. Générez-la avec `npx web-push generate-vapid-keys` puis placez la clé publique et la clé privée dans les variables ci-dessus. Le navigateur doit autoriser Kosalisa et prendre en charge les notifications push; sur iPhone, l'app doit être ajoutée à l'écran d'accueil.
 
