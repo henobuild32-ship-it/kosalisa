@@ -1,0 +1,322 @@
+// Kosalisa - Super-application de mobilite et de commerce automobile
+// (c) HenoBuild Entreprise - Tous droits reserves.
+// Kosalisa(tm) est une marque deposee de HenoBuild Entreprise.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id               String   @id @default(cuid())
+  username         String?  @unique
+  email            String   @unique
+  phone            String?
+  name             String?
+  passwordHash     String
+  role             String   @default("CLIENT") // CLIENT | DRIVER | SELLER | ADMIN (role principal)
+  roles            String   @default("[\"CLIENT\"]") // JSON : tableau de roles cumulables (ex : ["CLIENT","DRIVER"])
+  birthDate        DateTime? // Controle d'age pour les services de transport
+  phoneVerified    Boolean  @default(false) // Champ historique conserve pour les anciens comptes
+  emailVerified    Boolean  @default(false) // Adresse email verifiee par OTP Gmail
+  consentAt        DateTime? // Acceptation CGU/CGV/confidentialite horodatee
+  avatarUrl        String?
+  city             String?
+  status           String   @default("ACTIVE") // ACTIVE | SUSPENDED | BANNED
+  twoFactorEnabled Boolean  @default(false)
+  sessionVersion   Int      @default(0)
+  // Verification KYC (chauffeurs / vendeurs)
+  kycStatus    String? // PENDING | APPROVED | REJECTED
+  kycDocuments String? // JSON [{ type, fileName, uploadedAt }]
+  kycNote      String?
+  // Mode chauffeur
+  driverOnline  Boolean @default(false)
+  driverRating  Float   @default(5.0)
+  walletBalance Float   @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  cars           Car[]
+  favorites      Favorite[]
+  orders         Order[]       @relation("BuyerOrders")
+  rentals        Rental[]      @relation("ClientRentals")
+  ridesRequested Ride[]        @relation("PassengerRides")
+  ridesDriven    Ride[]        @relation("DriverRides")
+  messages       Message[]
+  reviewsWritten Review[]      @relation("AuthorReviews")
+  reviewsReceived Review[]     @relation("TargetReviews")
+  notifications  Notification[]
+  pushSubscriptions WebPushSubscription[]
+  rentalsAsOwner Rental[]      @relation("OwnerRentals")
+  withdrawals    Withdrawal[]
+  webAuthnCredentials WebAuthnCredential[]
+  webAuthnChallenges  WebAuthnChallenge[]
+
+  @@index([role])
+  @@index([status])
+}
+
+model Car {
+  id              String   @id @default(cuid())
+  sellerId        String
+  seller          User     @relation(fields: [sellerId], references: [id])
+  title           String
+  brand           String
+  model           String
+  year            Int
+  mileage         Int      @default(0)
+  fuel            String   @default("ESSENCE") // ESSENCE | DIESEL | HYBRIDE | ELECTRIQUE
+  transmission    String   @default("MANUELLE") // MANUELLE | AUTOMATIQUE
+  price           Float? // Prix de vente (CDF)
+  rentPricePerDay Float? // Prix de location par jour (CDF)
+  condition       String   @default("USED") // NEW | USED
+  description     String?
+  city            String   @default("Kinshasa")
+  commune         String?
+  imageUrl        String?
+  images          String? // JSON array d'URLs
+  status          String   @default("AVAILABLE") // AVAILABLE | SOLD | RENTED | HIDDEN
+  // Moderation : toute annonce passe par la validation de l'administrateur
+  moderationStatus String @default("PENDING") // PENDING | APPROVED | REJECTED
+  moderationNote   String? // Motif de refus ou commentaire de l'equipe de moderation
+  reviewedAt       DateTime?
+  forSale         Boolean  @default(true)
+  forRent         Boolean  @default(false)
+  verified        Boolean  @default(false)
+  docs            String? // JSON { carteGrise: bool, controleTechnique: bool, historique: bool }
+  views           Int      @default(0) // Consultations de l'annonce (statistiques vendeur)
+  contactCount    Int      @default(0) // Contacts recus (statistiques vendeur)
+  expiresAt       DateTime? // Expiration automatique de l'annonce (relance avant)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  favorites Favorite[]
+  orders    Order[]
+  rentals   Rental[]
+
+  @@index([brand])
+  @@index([status])
+  @@index([forSale, forRent])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  carId     String
+  car       Car      @relation(fields: [carId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, carId])
+}
+
+model Order {
+  id            String   @id @default(cuid())
+  carId         String
+  car           Car      @relation(fields: [carId], references: [id])
+  buyerId       String
+  buyer         User     @relation("BuyerOrders", fields: [buyerId], references: [id])
+  amount        Float
+  commission    Float    @default(0)
+  status        String   @default("PENDING_PAYMENT") // PENDING_PAYMENT | PAID | IN_TRANSIT | DELIVERED | CANCELLED
+  paymentMethod String   @default("MOBILE_MONEY") // MOBILE_MONEY | CARD | CASH
+  paymentRef    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status])
+}
+
+model Rental {
+  id             String   @id @default(cuid())
+  carId          String
+  car            Car      @relation(fields: [carId], references: [id])
+  ownerId        String
+  owner          User     @relation("OwnerRentals", fields: [ownerId], references: [id])
+  clientId       String
+  client         User     @relation("ClientRentals", fields: [clientId], references: [id])
+  startDate      DateTime
+  endDate        DateTime
+  days           Int
+  dailyPrice     Float
+  totalAmount    Float
+  deposit        Float    @default(0)
+  status         String   @default("PENDING") // PENDING | CONFIRMED | ACTIVE | COMPLETED | CANCELLED
+  contractSigned Boolean  @default(false)
+  signatureName  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status])
+}
+
+model Ride {
+  id             String   @id @default(cuid())
+  passengerId    String
+  passenger      User     @relation("PassengerRides", fields: [passengerId], references: [id])
+  driverId       String?
+  driver         User?    @relation("DriverRides", fields: [driverId], references: [id])
+  pickupLabel    String
+  destLabel      String
+  distanceKm     Float
+  vehicleType    String   @default("STANDARD") // STANDARD | CONFORT | VAN
+  price          Float
+  paymentMethod  String   @default("CASH") // CASH | MOBILE_MONEY | CARD
+  status         String   @default("SEARCHING") // SEARCHING | ACCEPTED | ARRIVED | IN_PROGRESS | COMPLETED | CANCELLED
+  scheduledFor   DateTime?
+  passengerRating Int?
+  driverRating   Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status])
+}
+
+model Message {
+  id        String    @id @default(cuid())
+  threadId  String
+  senderId  String
+  sender    User      @relation(fields: [senderId], references: [id])
+  content   String // Chiffre AES-256-GCM au repos (format v1:iv:tag:cipher)
+  kind      String    @default("TEXT") // TEXT | IMAGE | LOCATION | VOICE | SYSTEM
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@index([threadId, createdAt])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  authorId  String
+  author    User     @relation("AuthorReviews", fields: [authorId], references: [id])
+  targetId  String
+  target    User     @relation("TargetReviews", fields: [targetId], references: [id])
+  context   String   @default("RIDE") // RIDE | SALE | RENTAL
+  contextId String?
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@index([targetId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  type      String   @default("INFO") // INFO | ORDER | RENTAL | RIDE | KYC | ALERT | MESSAGE | PAYMENT
+  priority  String   @default("normal") // high (course, SOS) | normal (message, KYC) | low (relance)
+  link      String?  // Cible de deep link : activities | messages | market | profile | ride
+  refId     String?  // Identifiant de l'objet lie (course, thread, annonce...)
+  groupKey  String?  // Regroupement intelligent (ex : thread de discussion)
+  actionLabel String? // Libelle du bouton d'action inline
+  expiresAt DateTime? // Expiration (relances, offres)
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+}
+
+model WebPushSubscription {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint       String   @unique
+  p256dh         String
+  auth           String
+  expirationTime DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String
+  action    String
+  target    String?
+  details   String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// Defis OTP persistes : code jamais stocke en clair (HMAC-SHA256), defi a
+// usage unique, lie au numero et a l'objectif (inscription, 2FA admin...).
+model OtpChallenge {
+  id         String    @id @default(cuid()) // identifiant de defi expose au client
+  phone      String    @default("") // Champ historique, conservé pour les anciens défis SMS
+  email      String?   // Adresse du compte pour les OTP Gmail
+  purpose    String    @default("REGISTER") // REGISTER_EMAIL | VERIFY_EMAIL | ADMIN_2FA | RESET_PASSWORD | ENABLE_2FA | DISABLE_2FA | USER_2FA
+  codeHash   String    // HMAC-SHA256(code, AUTH_SECRET:otp:hash)
+  expiresAt  DateTime
+  fails      Int       @default(0)
+  consumedAt DateTime?
+  proofConsumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, purpose])
+  @@index([email, purpose])
+  @@index([expiresAt])
+  @@index([createdAt])
+}
+
+model WebAuthnCredential {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String   @unique
+  publicKey    String
+  counter      Int      @default(0)
+  transports   String?
+  deviceType   String?
+  backedUp     Boolean  @default(false)
+  label        String?
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([userId])
+}
+
+model WebAuthnChallenge {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge String
+  purpose   String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, purpose, createdAt])
+  @@index([expiresAt])
+}
+
+model Setting {
+  id   String @id @default("global")
+  data String // JSON : grille tarifaire, commissions, caution
+}
+
+model Withdrawal {
+  id        String   @id @default(cuid())
+  driverId  String
+  driver    User     @relation(fields: [driverId], references: [id])
+  amount    Float
+  method    String   @default("MOBILE_MONEY")
+  phone     String
+  status    String   @default("PENDING") // PENDING | PAID | REJECTED
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([status])
+  @@index([driverId])
+}
